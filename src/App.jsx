@@ -1,5 +1,6 @@
 import React from 'react';
 import { DeparturePickers } from './components/DeparturePickers.jsx';
+import matatuSprite from './assets/matatu-sunrise.png';
 import { CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Sun, Target, TimerReset } from 'lucide-react';
 
 import { Badge, Button, Card, Input, SectionLabel } from './components/ui.jsx';
@@ -15,8 +16,7 @@ function CompassDiagram() {
       <text className="compass-label" id="clE" x="266" y="144" textAnchor="middle">E</text>
       <text className="compass-label" id="clS" x="140" y="276" textAnchor="middle">S</text>
       <text className="compass-label" id="clW" x="14" y="144" textAnchor="middle">W</text>
-      <g className="wheels" aria-hidden="true">{[104, 168].flatMap(x => [86, 178].map(y => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="24" rx="3" />))}</g><rect className="matatu-shape" id="matatuShape" x="110" y="62" width="60" height="156" rx="12" ry="12" />
-      <path className="windscreen" d="M118 76 Q140 68 162 76 L159 88 H121 Z" /><path className="aisle" d="M140 101 V176" />{[106, 136, 166].flatMap((y) => [118, 150].map((x) => <rect key={`${x}-${y}`} className="matatu-window-shape" x={x} y={y} width="12" height="16" rx="2" />))}
+      <image href={matatuSprite} x="101" y="62" width="78" height="156" aria-hidden="true" />
       <text className="matatu-label" id="leftLabelSvg" x="104" y="140" textAnchor="end">Left</text>
       <text className="matatu-label" id="rightLabelSvg" x="176" y="140" textAnchor="start">Right</text>
       <g className="sun-svg-icon" id="sunIconSvg" visibility="hidden"><circle cx="0" cy="0" r="16" fill="var(--color-accent)" opacity="0.9" /><circle cx="0" cy="0" r="8" fill="var(--color-accent-ink)" opacity="0.9" /></g>
@@ -28,7 +28,6 @@ function CompassDiagram() {
 export default function App() {
   return (
     <>
-      <div className="starfield" id="starfield" />
       <main className="app-container">
         <header className="masthead">
           <Sun aria-hidden="true" size={36} />
@@ -92,14 +91,31 @@ export default function App() {
             <details className="solar-details">
               <summary><Sun size={16} aria-hidden="true" /> Sun throughout the day <ChevronDown size={17} aria-hidden="true" /></summary>
               <div className="solar-body">
-              <p className="solar-data" id="solarReading" />
+              <div className="solar-readout">
+                <time id="solarTime" />
+                <p className="solar-data" id="solarReading" />
+              </div>
               <div className="timeline-container" id="timelineContainer" aria-hidden="true">
-                <svg className="timeline-svg" viewBox="0 0 600 70" preserveAspectRatio="none">
-                  <rect className="timeline-bar" x="0" y="10" width="600" height="50" rx="6" />
-                  <path id="timelineCurve" d="" fill="none" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinecap="round" />
-                  <line className="timeline-marker" id="timelineMarker" x1="300" y1="5" x2="300" y2="65" />
-                  <circle id="timelineSunDot" cx="300" cy="35" r="8" fill="var(--color-accent)" stroke="var(--color-accent-ink)" strokeWidth="2" />
-                </svg>
+                <div className="solar-plot">
+                  <svg className="timeline-svg" viewBox="0 0 600 100" preserveAspectRatio="none">
+                    <defs>
+                      <path id="timelineCurve" />
+                      <linearGradient id="sunFill" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                        <stop className="sun-fill-stop" stopOpacity=".36" />
+                        <stop className="sun-fill-stop" offset="1" stopOpacity=".04" />
+                      </linearGradient>
+                      <clipPath id="daylightClip"><rect id="daylightBand" width="600" /></clipPath>
+                    </defs>
+                    <path className="sun-grid" d="M150 0V100 M300 0V100 M450 0V100" />
+                    <path id="sunArea" fill="url(#sunFill)" clipPath="url(#daylightClip)" />
+                    <line id="sunHorizon" className="sun-horizon" x1="0" x2="600" />
+                    <use href="#timelineCurve" className="sun-track" />
+                    <use href="#timelineCurve" className="daylight-track" clipPath="url(#daylightClip)" />
+                    <line className="timeline-marker" id="timelineMarker" />
+                  </svg>
+                  <span className="horizon-label">0°</span>
+                  <span id="timelineSunDot" className="timeline-sun"><Sun size={20} strokeWidth={2.5} /></span>
+                </div>
               </div>
               <div className="slider-wrap">
                 <label className="sr-only" htmlFor="timeSlider">Adjust departure time</label>

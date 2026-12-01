@@ -1,5 +1,5 @@
 export const PRESET_LOCATIONS = {
-  'Nairobi CBD': { lat: -1.2864, lon: 36.8172 },
+  "Nairobi CBD": { lat: -1.2864, lon: 36.8172 },
   Kangemi: { lat: -1.2533, lon: 36.7611 },
   Westlands: { lat: -1.2606, lon: 36.8047 },
   Karen: { lat: -1.3095, lon: 36.6786 },
@@ -12,11 +12,11 @@ export const PRESET_LOCATIONS = {
   Eldoret: { lat: 0.5143, lon: 35.2698 },
 };
 
-export const NAIROBI = PRESET_LOCATIONS['Nairobi CBD'];
+export const NAIROBI = PRESET_LOCATIONS["Nairobi CBD"];
 
 export function populateLocationList(list) {
   Object.keys(PRESET_LOCATIONS).forEach((location) => {
-    const option = document.createElement('option');
+    const option = document.createElement("option");
     option.value = location;
     list.appendChild(option);
   });

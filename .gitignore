@@ -3,3 +3,4 @@ dist/
 .pnpm-store/
 .agents
 skills-lock.json
+.hallmark/

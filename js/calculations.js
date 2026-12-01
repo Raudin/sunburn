@@ -1,14 +1,5 @@
 import SunCalc from 'suncalc';
 
-export function getUV(altitude) {
-  if (altitude < 0) return 'Night';
-  if (altitude < 10) return 'Low';
-  if (altitude < 30) return 'Moderate';
-  if (altitude < 50) return 'High';
-  if (altitude < 70) return 'Very High';
-  return 'Extreme';
-}
-
 export function sunPosition(date, coords) {
   const position = SunCalc.getPosition(date, coords.lat, coords.lon);
   return {

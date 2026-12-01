@@ -18,6 +18,9 @@ export function createMapController() {
     if (map) return;
     map = L.map('map', { zoomControl: true, scrollWheelZoom: false })
       .setView([NAIROBI.lat, NAIROBI.lon], 11);
+    const resize = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    resize.observe(map.getContainer());
+    map.once('unload', () => resize.disconnect());
     updateTheme();
   }
 
@@ -25,28 +28,38 @@ export function createMapController() {
     updateTheme();
   }
 
+  function clearSunDirection() {
+    sunLayer.forEach((layer) => map.removeLayer(layer));
+    sunLayer = [];
+  }
+
+  function clearRoute() {
+    if (routeLayer) map.removeLayer(routeLayer);
+    routeLayer = null;
+    markers.forEach((marker) => map.removeLayer(marker));
+    markers = [];
+    clearSunDirection();
+  }
+
   function drawRoute(start, destination, routeCoordinates) {
     init();
-    if (routeLayer) map.removeLayer(routeLayer);
-    markers.forEach((marker) => map.removeLayer(marker));
-    sunLayer.forEach((layer) => map.removeLayer(layer));
-    markers = [];
-    sunLayer = [];
+    clearRoute();
     const bounds = [[start.lat, start.lon], [destination.lat, destination.lon]];
-    markers.push(L.circleMarker([start.lat, start.lon], { radius: 6, color: '#2ed573', fillColor: '#2ed573', fillOpacity: 0.9, weight: 2 }).addTo(map).bindPopup('Start'));
-    markers.push(L.circleMarker([destination.lat, destination.lon], { radius: 6, color: '#ff4757', fillColor: '#ff4757', fillOpacity: 0.9, weight: 2 }).addTo(map).bindPopup('Dest'));
+    markers.push(L.circleMarker([start.lat, start.lon], { radius: 6, color: 'var(--color-ink)', fillColor: 'var(--color-ink)', fillOpacity: 0.9, weight: 2 }).addTo(map).bindPopup('Start'));
+    markers.push(L.circleMarker([destination.lat, destination.lon], { radius: 6, color: 'var(--color-accent)', fillColor: 'var(--color-accent)', fillOpacity: 0.9, weight: 2 }).addTo(map).bindPopup('Dest'));
     if (routeCoordinates?.length) {
       const latLngs = routeCoordinates.map(([lon, lat]) => [lat, lon]);
-      routeLayer = L.polyline(latLngs, { color: '#4dabf7', weight: 3, opacity: 0.8, dashArray: '6 6' }).addTo(map);
+      routeLayer = L.polyline(latLngs, { color: 'var(--color-accent)', weight: 3, opacity: 0.8, dashArray: '6 6' }).addTo(map);
       bounds.push(...latLngs);
+    } else {
+      routeLayer = L.polyline(bounds, { color: 'var(--color-muted)', weight: 3, opacity: 0.8, dashArray: '5 7' }).addTo(map);
     }
     map.fitBounds(bounds, { padding: [20, 20] });
   }
 
   function drawSunDirection(start, azimuth, distanceMeters = 2200) {
     init();
-    sunLayer.forEach((layer) => map.removeLayer(layer));
-    sunLayer = [];
+    clearSunDirection();
 
     const earthRadius = 6371e3;
     const bearingRadians = azimuth * Math.PI / 180;
@@ -65,7 +78,7 @@ export function createMapController() {
     const startPoint = [start.lat, start.lon];
 
     sunLayer.push(L.polyline([startPoint, sunPoint], {
-      color: '#ffcc00',
+      color: 'var(--color-accent-2)',
       weight: 2,
       opacity: 0.9,
       dashArray: '5 7',
@@ -81,5 +94,5 @@ export function createMapController() {
     }).addTo(map).bindTooltip(`Sun direction · ${azimuth.toFixed(0)}°`, { direction: 'top', offset: [0, -12] }));
   }
 
-  return { init, setDarkMode, drawRoute, drawSunDirection };
+  return { init, setDarkMode, clearRoute, clearSunDirection, drawRoute, drawSunDirection };
 }

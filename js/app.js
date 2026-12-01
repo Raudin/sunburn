@@ -1,22 +1,32 @@
-import { NAIROBI, PRESET_LOCATIONS, populateLocationList } from './data.js';
+import { PRESET_LOCATIONS, populateLocationList } from './data.js';
 import { angleDiff, bearing, directionName, haversine, routeHeading, sunPosition } from './calculations.js';
 import { createMapController } from './map.js';
-import { createStars, createToastManager, getElements, setLoading } from './ui.js';
+import { createStars, getElements, setLoading } from './ui.js';
 import { createSunController } from './sun.js';
 
 const elements = getElements();
-const showToast = createToastManager(elements.toastContainer);
 const mapController = createMapController();
+const tripDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const directionLabels = [elements.clN, elements.clE, elements.clS, elements.clW];
 let darkMode = true;
 let userCoords = null;
+let startRevision = 0;
+let resolvedStart = null;
+let trip = null;
+let activeRequest = null;
 const ICONS = {
   moon: 'https://bvconuycpdvgzbvbkijl.supabase.co/storage/v1/object/public/sizes/0fa56a-circle/dynamic/200/color.webp',
   sun: 'https://bvconuycpdvgzbvbkijl.supabase.co/storage/v1/object/public/sizes/8bbd16-location/dynamic/200/color.webp',
-  location: 'https://bvconuycpdvgzbvbkijl.supabase.co/storage/v1/object/public/sizes/8bbd16-location/dynamic/200/color.webp',
 };
 
+function knownCoordinates(name) {
+  if (name === 'My Location' || name.toLowerCase() === 'gps') return userCoords;
+  if (Object.hasOwn(PRESET_LOCATIONS, name)) return PRESET_LOCATIONS[name];
+  return resolvedStart?.name === name ? resolvedStart.coords : null;
+}
+
 function currentLocation() {
-  return PRESET_LOCATIONS[elements.startLoc.value.trim()] || userCoords;
+  return knownCoordinates(elements.startLoc.value.trim());
 }
 
 function updateTheme() {
@@ -25,46 +35,46 @@ function updateTheme() {
   mapController.setDarkMode(darkMode);
 }
 
-async function resolveCoordinates(name) {
-  const trimmed = name.trim();
-  if (!trimmed) return null;
-  if (trimmed === 'My Location' || trimmed.toLowerCase() === 'gps') return userCoords;
-  if (PRESET_LOCATIONS[trimmed]) return PRESET_LOCATIONS[trimmed];
+async function resolveCoordinates(name, signal) {
+  const known = knownCoordinates(name);
+  if (known || name === 'My Location' || name.toLowerCase() === 'gps') return known;
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(trimmed)}`;
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(name)}`;
+    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
     const results = await response.json();
-    return results?.length ? { lat: parseFloat(results[0].lat), lon: parseFloat(results[0].lon) } : null;
+    const lat = parseFloat(results?.[0]?.lat);
+    const lon = parseFloat(results?.[0]?.lon);
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
   } catch (error) {
-    console.warn('Geocode failed:', error);
+    if (!signal.aborted) console.warn('Geocode failed:', error);
     return null;
   }
 }
 
-function fetchGPS(showMessage = true) {
-  const gpsLabel = `<img class="ui-icon" src="${ICONS.location}" alt=""> GPS`;
-  const fallback = () => {
-    userCoords = NAIROBI;
-    if (showMessage) showToast('GPS unavailable — using Nairobi', 'error');
-    sun.update();
-  };
-  if (!('geolocation' in navigator)) return fallback();
-  elements.gpsBtn.textContent = 'Locating…';
-  elements.gpsBtn.classList.add('loading');
-  navigator.geolocation.getCurrentPosition((position) => {
-    userCoords = { lat: position.coords.latitude, lon: position.coords.longitude };
-    if (showMessage) elements.startLoc.value = 'My Location';
-    elements.gpsBtn.textContent = 'Located';
-    elements.gpsBtn.classList.remove('loading');
-    setTimeout(() => { elements.gpsBtn.innerHTML = gpsLabel; }, 1800);
-    if (showMessage) showToast('GPS acquired', 'success');
-    sun.update();
-  }, () => {
-    elements.gpsBtn.textContent = 'Unavailable';
-    elements.gpsBtn.classList.remove('loading');
-    setTimeout(() => { elements.gpsBtn.innerHTML = gpsLabel; }, 1800);
-    fallback();
-  }, { timeout: 8000 });
+function fetchGPS() {
+  const revision = startRevision;
+  elements.gpsBtn.disabled = true;
+  elements.gpsLabel.textContent = 'Locating…';
+  elements.locationStatus.textContent = '';
+
+  function finish() {
+    elements.gpsBtn.disabled = false;
+    elements.gpsLabel.textContent = 'Use my location';
+    return revision === startRevision;
+  }
+
+  function unavailable() {
+    if (finish()) elements.locationStatus.textContent = 'Location unavailable. Enter your starting point.';
+  }
+
+  if (!navigator.geolocation) return unavailable();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (!finish()) return;
+    userCoords = { lat: coords.latitude, lon: coords.longitude };
+    elements.startLoc.value = 'My Location';
+    onRouteChange(elements.startLoc);
+    elements.locationStatus.textContent = 'Using your current location.';
+  }, unavailable, { timeout: 8000 });
 }
 
 function updateCompass(heading, sunAzimuth, sunAltitude) {
@@ -72,8 +82,8 @@ function updateCompass(heading, sunAzimuth, sunAltitude) {
   const radians = (relativeSun - 90) * Math.PI / 180;
   const x = 140 + Math.cos(radians) * 92;
   const y = 140 + Math.sin(radians) * 92;
+  elements.sunIconSvg.setAttribute('visibility', sunAltitude < 0 ? 'hidden' : 'visible');
   elements.sunIconSvg.setAttribute('transform', `translate(${x}, ${y})`);
-  elements.sunIconSvg.classList.toggle('below-horizon', sunAltitude < 0);
   const direction = directionName(heading);
   elements.headingArrowSvg.textContent = `↑ ${direction}`;
   elements.clN.classList.toggle('active', direction.includes('N'));
@@ -83,106 +93,204 @@ function updateCompass(heading, sunAzimuth, sunAltitude) {
   elements.matatuShape.setAttribute('stroke-width', sunAltitude > 0 && sunAltitude < 75 ? '2.5' : '2');
 }
 
-function updateVerdict(hotSide, safeSide, sunAzimuth, sunAltitude) {
-  elements.verdictBox.style.display = 'block';
-  if (sunAltitude < 0) {
-    elements.verdictTitle.textContent = 'Sun below horizon';
-    elements.verdictAdvice.textContent = 'No sun exposure — sit anywhere!';
-  } else if (sunAltitude > 75) {
-    elements.verdictTitle.textContent = 'Sun overhead';
-    elements.verdictAdvice.textContent = 'Both sides equal — pick your favorite!';
-  } else if (hotSide === 'EITHER') {
-    elements.verdictTitle.textContent = 'Even exposure';
-    elements.verdictAdvice.textContent = 'Sun ahead/behind — both sides similar.';
+function highlightSeats(safeSide) {
+  elements.leftLabelSvg.classList.toggle('safe', safeSide === 'left');
+  elements.rightLabelSvg.classList.toggle('safe', safeSide === 'right');
+}
+
+function clearCompass() {
+  elements.sunIconSvg.setAttribute('visibility', 'hidden');
+  elements.headingArrowSvg.textContent = '';
+  directionLabels.forEach((label) => label.classList.remove('active'));
+  highlightSeats(null);
+}
+
+function showResult(state, title, advice, context = null) {
+  elements.verdictTitle.textContent = title;
+  elements.verdictAdvice.textContent = advice;
+  elements.verdictTrip.textContent = context?.route ?? '';
+  elements.verdictTime.textContent = context ? tripDateFormat.format(context.date) : '';
+  elements.verdictTime.dateTime = context?.date.toISOString() ?? '';
+  elements.verdictContext.hidden = !context;
+  elements.verdictSource.textContent = context?.source ?? '';
+  elements.verdictSource.hidden = !context;
+  elements.verdictBox.dataset.state = state;
+  elements.verdictBox.hidden = false;
+}
+
+function refreshRecommendation(date) {
+  const { startName, destinationName, start, heading, sunAnchor, routeCoordinates } = trip;
+  const { azimuth, altitude } = sunPosition(date, start);
+  if (altitude >= 0) mapController.drawSunDirection(sunAnchor, azimuth);
+  else mapController.clearSunDirection();
+  updateCompass(heading, azimuth, altitude);
+
+  const leftDistance = angleDiff(azimuth, (heading + 270) % 360);
+  const rightDistance = angleDiff(azimuth, (heading + 90) % 360);
+  let title = 'Either side is fine';
+  let advice;
+  let safeSide = null;
+  if (altitude < 0) {
+    advice = 'The sun is below the horizon at departure.';
+  } else if (altitude > 75) {
+    advice = 'The sun is almost overhead, so both sides get similar exposure.';
+  } else if (leftDistance === rightDistance) {
+    advice = 'The sun is directly ahead or behind, so both sides get similar exposure.';
   } else {
-    elements.verdictTitle.textContent = `Avoid ${hotSide}`;
-    elements.verdictAdvice.innerHTML = `Sit on <strong>${safeSide}</strong> side. Sun from ${directionName(sunAzimuth)}, altitude ${sunAltitude.toFixed(0)}°.`;
-    showToast(`Hot side: ${hotSide}`, 'info');
+    safeSide = leftDistance < rightDistance ? 'right' : 'left';
+    title = `Sit on the ${safeSide}`;
+    advice = `The sun is on the ${safeSide === 'right' ? 'left' : 'right'} as you face forward.`;
   }
-  if (elements.accessibilitySummary) {
-    const summary = sunAltitude < 0
-      ? 'The sun is below the horizon. Either side of the matatu is suitable.'
-      : sunAltitude > 75
-        ? 'The sun is overhead. Both sides receive similar exposure.'
-        : hotSide === 'EITHER'
-          ? 'Sun exposure is even. Both sides are similar.'
-          : `Sun is from the ${directionName(sunAzimuth)}. Avoid the ${hotSide.toLowerCase()} side and sit on the ${safeSide.toLowerCase()} side.`;
-    elements.accessibilitySummary.textContent = summary;
+  highlightSeats(safeSide);
+  const source = routeCoordinates
+    ? 'Based on the overall road direction. Exposure can change on turns.'
+    : 'Straight-line estimate. Road directions were unavailable.';
+  showResult('ready', title, advice, { route: `${startName} → ${destinationName}`, date, source });
+}
+
+function setCalculating(calculating) {
+  setLoading(elements.calcBtn, calculating);
+  elements.calcLabel.textContent = calculating ? 'Checking your trip…' : 'Find my seat';
+}
+
+function cancelCalculation() {
+  if (!activeRequest) return;
+  activeRequest.abort();
+  activeRequest = null;
+  setCalculating(false);
+}
+
+function clearTrip() {
+  if (!trip) return;
+  trip = null;
+  mapController.clearRoute();
+  clearCompass();
+  elements.routeSummary.hidden = true;
+  elements.routePlaceholder.hidden = false;
+}
+
+function onRouteChange(input) {
+  input.removeAttribute('aria-invalid');
+  if (input === elements.startLoc) {
+    startRevision += 1;
+    elements.locationStatus.textContent = '';
+    sun.update();
+  }
+  if (trip || activeRequest || elements.verdictBox.dataset.state === 'stale') {
+    cancelCalculation();
+    clearTrip();
+    showResult('stale', 'Trip changed', 'Find your seat again for this route.');
+  } else {
+    elements.verdictBox.hidden = true;
   }
 }
 
-async function calculateRoute() {
-  const startName = elements.startLoc.value.trim();
-  const destinationName = elements.destLoc.value.trim();
-  if (!startName || !destinationName) return showToast('Enter both places', 'error');
-  setLoading(elements.calcBtn, true);
-  const start = await resolveCoordinates(startName);
-  const destination = await resolveCoordinates(destinationName);
-  if (!start || !destination) {
-    setLoading(elements.calcBtn, false);
-    return showToast('Could not find one or both places', 'error');
+function refreshDeparture() {
+  const invalidDeparture = elements.checkDate.hasAttribute('aria-invalid') || elements.checkTime.hasAttribute('aria-invalid');
+  elements.checkDate.removeAttribute('aria-invalid');
+  elements.checkTime.removeAttribute('aria-invalid');
+  sun.syncSliderFromTime();
+  sun.update();
+  const date = sun.selectedDateTime();
+  if (trip && date) {
+    refreshRecommendation(date);
+  } else if (trip) {
+    mapController.clearSunDirection();
+    clearCompass();
+    showResult('stale', 'Choose a departure date and time', 'The seat recommendation will update when both are set.');
+  } else if (activeRequest) {
+    cancelCalculation();
+    showResult('stale', 'Departure time changed', 'Find your seat again for this departure.');
+  } else if (invalidDeparture && date) {
+    elements.verdictBox.hidden = true;
   }
-  let heading = bearing(start.lat, start.lon, destination.lat, destination.lon);
-  let distanceKm = haversine(start.lat, start.lon, destination.lat, destination.lon) / 1000;
-  let routeCoordinates;
-  let isRealRoad = false;
+}
+
+function tripError(field, message) {
+  field.setAttribute('aria-invalid', 'true');
+  showResult('error', 'Check your trip', message);
+  field.focus();
+}
+
+async function getRoadRoute(start, destination, signal) {
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${destination.lon},${destination.lat}?overview=full&geometries=geojson`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
     const data = await response.json();
-    if (data.code === 'Ok' && data.routes?.length) {
-      const route = data.routes[0];
-      routeCoordinates = route.geometry.coordinates;
-      distanceKm = route.distance / 1000;
-      heading = routeHeading(routeCoordinates);
-      isRealRoad = true;
-    }
-  } catch (error) { console.warn('OSRM failed:', error); }
-  setLoading(elements.calcBtn, false);
+    const route = data.code === 'Ok' ? data.routes?.[0] : null;
+    if (route?.geometry?.coordinates?.length > 1 && Number.isFinite(route.distance)) return route;
+  } catch (error) {
+    if (!signal.aborted) console.warn('OSRM failed:', error);
+  }
+  return null;
+}
+
+async function calculateRoute(event) {
+  event.preventDefault();
+  if (activeRequest) return;
+  const startName = elements.startLoc.value.trim();
+  const destinationName = elements.destLoc.value.trim();
+  const date = sun.selectedDateTime();
+  if (!startName) return tripError(elements.startLoc, 'Enter a starting point.');
+  if (!destinationName) return tripError(elements.destLoc, 'Enter a destination.');
+  if (!date) return tripError(elements.checkDate.value ? elements.checkTime : elements.checkDate, 'Enter a departure date and time.');
+
+  clearTrip();
+  const request = new AbortController();
+  activeRequest = request;
+  setCalculating(true);
+  showResult('loading', 'Checking your trip…', 'Finding the route and the sun’s position at departure.');
+  const start = await resolveCoordinates(startName, request.signal);
+  if (request.signal.aborted) return;
+  const destination = start ? await resolveCoordinates(destinationName, request.signal) : null;
+  if (request.signal.aborted) return;
+  if (start) {
+    resolvedStart = { name: startName, coords: start };
+    sun.update();
+  }
+
+  const directDistance = start && destination ? haversine(start.lat, start.lon, destination.lat, destination.lon) : 0;
+  const route = directDistance > 0 ? await getRoadRoute(start, destination, request.signal) : null;
+  if (request.signal.aborted) return;
+  activeRequest = null;
+  setCalculating(false);
+  if (!start) return tripError(elements.startLoc, 'Starting point not found. Check the name or choose a suggested place.');
+  if (!destination) return tripError(elements.destLoc, 'Destination not found. Check the name or choose a suggested place.');
+  if (!directDistance) return tripError(elements.destLoc, 'Choose a destination different from your starting point.');
+
+  const routeCoordinates = route?.geometry.coordinates;
+  const heading = routeCoordinates ? routeHeading(routeCoordinates) : bearing(start.lat, start.lon, destination.lat, destination.lon);
+  const distanceKm = (route?.distance ?? directDistance) / 1000;
+  const midpoint = routeCoordinates?.[Math.floor(routeCoordinates.length / 2)];
+  const sunAnchor = midpoint
+    ? { lat: midpoint[1], lon: midpoint[0] }
+    : { lat: (start.lat + destination.lat) / 2, lon: (start.lon + destination.lon) / 2 };
+  trip = { startName, destinationName, start, heading, sunAnchor, routeCoordinates };
+
   elements.routeDist.textContent = `${distanceKm.toFixed(1)} km`;
   elements.routeHeading.textContent = `${directionName(heading)} (${heading.toFixed(1)}°)`;
-  elements.routeBadgeMap.textContent = isRealRoad ? 'Road route' : 'Straight line';
-  elements.routeBadgeMap.className = `badge ${isRealRoad ? 'real' : 'estimate'}`;
-  const { azimuth, altitude } = sunPosition(sun.selectedDateTime(), start);
-  const sunAnchor = routeCoordinates?.length
-    ? (() => {
-      const [lon, lat] = routeCoordinates[Math.floor(routeCoordinates.length / 2)];
-      return { lat, lon };
-    })()
-    : {
-      lat: (start.lat + destination.lat) / 2,
-      lon: (start.lon + destination.lon) / 2,
-    };
+  elements.routeBadgeMap.textContent = routeCoordinates ? 'Road route' : 'Straight-line estimate';
+  elements.routeBadgeMap.dataset.source = routeCoordinates ? 'road' : 'estimate';
+  elements.routeSummary.hidden = false;
+  elements.routePlaceholder.hidden = true;
   mapController.drawRoute(start, destination, routeCoordinates);
-  if (altitude >= 0) mapController.drawSunDirection(sunAnchor, azimuth);
-  const leftDistance = angleDiff(azimuth, (heading - 90 + 360) % 360);
-  const rightDistance = angleDiff(azimuth, (heading + 90) % 360);
-  const hotSide = leftDistance < rightDistance ? 'LEFT' : rightDistance < leftDistance ? 'RIGHT' : 'EITHER';
-  const safeSide = hotSide === 'LEFT' ? 'RIGHT' : hotSide === 'RIGHT' ? 'LEFT' : 'EITHER';
-  elements.leftLabelSvg.classList.remove('hot', 'safe');
-  elements.rightLabelSvg.classList.remove('hot', 'safe');
-  if (hotSide === 'LEFT') { elements.leftLabelSvg.classList.add('hot'); elements.rightLabelSvg.classList.add('safe'); }
-  if (hotSide === 'RIGHT') { elements.rightLabelSvg.classList.add('hot'); elements.leftLabelSvg.classList.add('safe'); }
-  updateCompass(heading, azimuth, altitude);
-  sun.updateTimeline();
-  updateVerdict(hotSide, safeSide, azimuth, altitude);
+  refreshRecommendation(date);
 }
 
 const sun = createSunController(elements, currentLocation);
 populateLocationList(document.getElementById('loc-list'));
 createStars(elements.starfield);
 if (elements.themeToggle) elements.themeToggle.addEventListener('click', () => { darkMode = !darkMode; updateTheme(); });
-elements.resetTimeBtn.addEventListener('click', () => { sun.setDefaultTime(); showToast('Time reset', 'success'); });
-elements.checkDate.addEventListener('change', () => { sun.syncSliderFromTime(); sun.update(); });
-elements.checkTime.addEventListener('change', () => { sun.syncSliderFromTime(); sun.update(); });
-elements.timeSlider.addEventListener('input', sun.syncTimeFromSlider);
-elements.gpsBtn.addEventListener('click', () => fetchGPS(true));
-elements.calcBtn.addEventListener('click', calculateRoute);
-elements.startLoc.addEventListener('change', () => sun.update());
-elements.startLoc.addEventListener('blur', () => sun.update());
+elements.resetTimeBtn.addEventListener('click', () => { sun.setDefaultTime(); refreshDeparture(); });
+elements.checkDate.addEventListener('input', refreshDeparture);
+elements.checkTime.addEventListener('input', refreshDeparture);
+elements.timeSlider.addEventListener('input', () => { sun.syncTimeFromSlider(); refreshDeparture(); });
+elements.gpsBtn.addEventListener('click', fetchGPS);
+elements.tripForm.addEventListener('submit', calculateRoute);
+elements.startLoc.addEventListener('input', () => onRouteChange(elements.startLoc));
+elements.destLoc.addEventListener('input', () => onRouteChange(elements.destLoc));
 
 updateTheme();
-fetchGPS(false);
 sun.setDefaultTime();
+refreshDeparture();
 mapController.init();
-setInterval(() => sun.update(), 30000);

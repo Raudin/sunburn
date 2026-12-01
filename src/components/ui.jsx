@@ -18,5 +18,5 @@ export function Badge({ className = '', variant = 'muted', children, ...props })
 
 export function SectionLabel({ icon: Icon, htmlFor, children }) {
   const Tag = htmlFor ? 'label' : 'div';
-  return <Tag className="ui-section-label" htmlFor={htmlFor}><Icon size={15} strokeWidth={2.2} />{children}</Tag>;
+  return <Tag className="ui-section-label" htmlFor={htmlFor}><Icon size={15} strokeWidth={2.2} aria-hidden="true" />{children}</Tag>;
 }

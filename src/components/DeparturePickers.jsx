@@ -142,7 +142,7 @@ export function DeparturePickers() {
       aria-labelledby="timeLabel timeCaption" onClick={e => launch('time', e)}>
       <span id="timeLabel" className="sr-only">Departure time</span><span id="timeCaption">Time</span><Clock3 size={16} />
     </button>
-    {open && createPortal(<dialog ref={dialog} className="arcade-picker" aria-labelledby="pickerTitle"
+    {open && createPortal(<dialog ref={dialog} className="picker-dialog" aria-labelledby="pickerTitle"
       onClose={() => { setOpen(null); trigger.current?.focus(); }}
       onClick={e => { if (e.target === dialog.current) {
         const box = dialog.current.getBoundingClientRect();

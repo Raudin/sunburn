@@ -116,8 +116,8 @@ export function createMapController() {
     markers.push(
       L.circleMarker([destination.lat, destination.lon], {
         radius: 6,
-        color: "var(--color-accent)",
-        fillColor: "var(--color-accent)",
+        color: "var(--color-accent-2)",
+        fillColor: "var(--color-accent-2)",
         fillOpacity: 0.9,
         weight: 2,
       })
@@ -127,7 +127,7 @@ export function createMapController() {
     if (routeCoordinates?.length) {
       const latLngs = routeCoordinates.map(([lon, lat]) => [lat, lon]);
       routeLayer = L.polyline(latLngs, {
-        color: "var(--color-accent)",
+        color: "var(--color-ink)",
         weight: 3,
         opacity: 0.8,
         dashArray: "6 6",
@@ -135,7 +135,7 @@ export function createMapController() {
       bounds.push(...latLngs);
     } else {
       routeLayer = L.polyline(bounds, {
-        color: "var(--color-muted)",
+        color: "var(--color-ink-2)",
         weight: 3,
         opacity: 0.8,
         dashArray: "5 7",

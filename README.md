@@ -86,8 +86,8 @@ src/
     DeparturePickers.jsx  calendar + clock dialogs (native <dialog>, portalled to <body>)
   tokens.css            design tokens (colour, spacing, type scale, radii)
   base.css              reset plus typographic base
-  style.css             component styles ("Arcade" theme)
-  assets/               matatu sprite used inside the compass SVG
+  style.css             component styles ("Carnival" theme)
+  assets/               matatu-sunrise.png, the pixel sprite the compass used before the Carnival restyle
 js/
   app.js                controller: wiring, geocoding, routing, verdict copy, state machine
   calculations.js       pure maths: sunPosition, bearing, haversine, angleDiff,
@@ -149,8 +149,8 @@ memory — nothing is stored or sent anywhere else. There is no backend and no a
   crow-flies distance, which can be noticeably off for a real Nairobi drive.
 - **Local timezone only.** Departure times are read in the browser's timezone; there is no
   trip-timezone handling.
-- **Dark only.** `js/app.js` still contains a working theme toggle, but the React markup renders no
-  trigger for it, so the app always shows the dark Arcade theme.
+- **Light only.** `js/app.js` still contains a working theme toggle, but the React markup renders no
+  trigger for it, so the app always shows the light Carnival theme.
 - **Unused dependency.** `gsap` sits in `package.json` but is imported nowhere.
 - **No tests or linting.** The maths in `js/calculations.js` is pure and easy to test; adding Vitest
   is the obvious next step.
@@ -161,6 +161,4 @@ Sun position by [SunCalc](https://github.com/mourner/suncalc); mapping by
 [Leaflet](https://leafletjs.com/) with data ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright); geocoding by
 [Nominatim](https://nominatim.org/); routing by [OSRM](https://project-osrm.org/); icons by
-[Lucide](https://lucide.dev/); type set in Bungee and Chivo from Google Fonts.
-
-
+[Lucide](https://lucide.dev/); type set in Big Shoulders Display and Golos Text from Google Fonts.

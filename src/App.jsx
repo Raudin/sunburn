@@ -2,7 +2,7 @@ import React from 'react';
 import { DeparturePickers } from './components/DeparturePickers.jsx';
 import matatuSprite from './assets/matatu-sunrise.png';
 import sunSprite from './assets/sun-marker.svg';
-import { CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Sun, Target, TimerReset } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Sun, Target, TimerReset } from 'lucide-react';
 
 import { Badge, Button, Card, Input, SectionLabel } from './components/ui.jsx';
 
@@ -50,7 +50,10 @@ export default function App() {
             </div>
             <p className="location-status" id="locationStatus" role="status" />
 
-            <SectionLabel icon={Target} htmlFor="destLoc">To</SectionLabel>
+            <div className="to-header">
+              <SectionLabel icon={Target} htmlFor="destLoc">To</SectionLabel>
+              <Button className="swap-btn" id="swapLocBtn" type="button" variant="outline" aria-label="Swap starting point and destination"><ArrowUpDown size={15} aria-hidden="true" /> Swap</Button>
+            </div>
             <div className="input-group">
               <div className="autocomplete-wrap">
                 <Input type="text" id="destLoc" placeholder="Destination" defaultValue="Kangemi" autoComplete="off" />
@@ -115,7 +118,7 @@ export default function App() {
                 <p className="solar-intensity" id="solarIntensity" hidden />
               </div>
               <div className="timeline-container" id="timelineContainer" aria-hidden="true">
-                <div className="solar-plot">
+                <div className="solar-plot" id="solarPlot">
                   <svg className="timeline-svg" viewBox="0 0 600 100" preserveAspectRatio="none">
                     <defs>
                       <path id="timelineCurve" />

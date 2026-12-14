@@ -120,7 +120,7 @@ function updateCompass(heading, sunAzimuth, sunAltitude) {
     "visibility",
     sunAltitude < 0 ? "hidden" : "visible",
   );
-  elements.sunIconSvg.setAttribute("transform", `translate(${x}, ${y})`);
+  elements.sunIconSvg.style.transform = `translate(${x}px, ${y}px)`;
   const direction = directionName(heading);
   elements.headingArrowSvg.textContent = `↑ ${direction}`;
   elements.clN.classList.toggle("active", direction.includes("N"));
@@ -432,6 +432,18 @@ elements.timeSlider.addEventListener("input", () => {
   refreshDeparture();
 });
 elements.gpsBtn.addEventListener("click", fetchGPS);
+elements.swapLocBtn.addEventListener("click", () => {
+  const prevStart = elements.startLoc.value;
+  const prevDest = elements.destLoc.value;
+  const prevResolvedStart = resolvedStart;
+  const prevResolvedDest = resolvedDestination;
+  elements.startLoc.value = prevDest;
+  elements.destLoc.value = prevStart;
+  resolvedStart = prevResolvedDest;
+  resolvedDestination = prevResolvedStart;
+  onRouteChange(elements.startLoc, { keepResolved: true });
+  onRouteChange(elements.destLoc, { keepResolved: true });
+});
 elements.tripForm.addEventListener("submit", calculateRoute);
 elements.startLoc.addEventListener("input", () =>
   onRouteChange(elements.startLoc),

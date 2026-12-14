@@ -143,6 +143,38 @@ export function createSunController(elements, getLocation) {
     elements.checkTime.value = `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   }
 
+  function scrubToPointer(clientX) {
+    const rect = elements.solarPlot.getBoundingClientRect();
+    if (!rect.width) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const step = Number(elements.timeSlider.step) || 10;
+    const raw = firstMinute + ratio * (lastMinute - firstMinute);
+    const snapped = Math.round(raw / step) * step;
+    elements.timeSlider.value = String(
+      Math.min(lastMinute, Math.max(firstMinute, snapped)),
+    );
+    elements.timeSlider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  if (elements.solarPlot) {
+    let scrubbing = false;
+    elements.solarPlot.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      scrubbing = true;
+      elements.solarPlot.setPointerCapture(e.pointerId);
+      scrubToPointer(e.clientX);
+    });
+    elements.solarPlot.addEventListener("pointermove", (e) => {
+      if (!scrubbing) return;
+      scrubToPointer(e.clientX);
+    });
+    const endScrub = () => {
+      scrubbing = false;
+    };
+    elements.solarPlot.addEventListener("pointerup", endScrub);
+    elements.solarPlot.addEventListener("pointercancel", endScrub);
+  }
+
   return {
     selectedDateTime,
     update,

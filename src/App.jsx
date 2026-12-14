@@ -2,7 +2,7 @@ import React from 'react';
 import { DeparturePickers } from './components/DeparturePickers.jsx';
 import matatuSprite from './assets/matatu-sunrise.png';
 import sunSprite from './assets/sun-marker.svg';
-import { ArrowUpDown, CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Sun, Target, TimerReset } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Share2, Sun, Target, TimerReset } from 'lucide-react';
 
 import { Badge, Button, Card, Input, SectionLabel } from './components/ui.jsx';
 
@@ -39,6 +39,7 @@ export default function App() {
 
         </header>
         <Card className="trip-panel">
+          <div className="recent-routes" id="recentRoutes" hidden aria-label="Recent trips" />
           <form id="tripForm">
             <SectionLabel icon={MapPin} htmlFor="startLoc">From</SectionLabel>
             <div className="input-group">
@@ -79,6 +80,7 @@ export default function App() {
               </div>
               <p id="verdictAdvice" />
               <p className="seat-source" id="verdictSource" hidden />
+              <Button className="share-btn" id="shareTripBtn" type="button" variant="outline" hidden><Share2 size={15} aria-hidden="true" /> <span id="shareLabel">Share trip</span></Button>
             </div>
           </div>
         </Card>
@@ -116,6 +118,7 @@ export default function App() {
                 <time id="solarTime" />
                 <p className="solar-data" id="solarReading" />
                 <p className="solar-intensity" id="solarIntensity" hidden />
+                <p className="solar-times" id="solarTimes" hidden />
               </div>
               <div className="timeline-container" id="timelineContainer" aria-hidden="true">
                 <div className="solar-plot" id="solarPlot">

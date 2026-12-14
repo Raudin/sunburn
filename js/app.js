@@ -1,6 +1,13 @@
 import { PRESET_LOCATIONS } from "./data.js";
 import { attachLocationAutocomplete } from "./autocomplete.js";
 import {
+  loadRecentRoutes,
+  readRouteParams,
+  saveRecentRoute,
+  writeRouteParams,
+} from "./storage.js";
+import {
+  analyzeTripExposure,
   angleDiff,
   bearing,
   directionName,
@@ -152,6 +159,7 @@ function showResult(state, title, advice, context = null) {
   elements.verdictContext.hidden = !context;
   elements.verdictSource.textContent = context?.source ?? "";
   elements.verdictSource.hidden = !context;
+  elements.shareTripBtn.hidden = state !== "ready";
   const previousState = elements.verdictBox.dataset.state;
   if (state !== previousState) {
     elements.verdictBox.classList.toggle(
@@ -168,6 +176,7 @@ function refreshRecommendation(date) {
     startName,
     destinationName,
     start,
+    destination,
     heading,
     sunAnchor,
     routeCoordinates,
@@ -177,6 +186,12 @@ function refreshRecommendation(date) {
   else mapController.clearSunDirection();
   updateCompass(heading, azimuth, altitude);
 
+  const exposure = analyzeTripExposure(
+    routeCoordinates,
+    start,
+    destination,
+    date,
+  );
   const leftDistance = angleDiff(azimuth, (heading + 270) % 360);
   const rightDistance = angleDiff(azimuth, (heading + 90) % 360);
   let title = "Either side is fine";
@@ -186,6 +201,14 @@ function refreshRecommendation(date) {
     advice = "The sun is below the horizon at departure.";
   } else if (altitude > 75) {
     advice = "The sun is almost overhead, so both sides get similar exposure.";
+  } else if (routeCoordinates?.length > 1 && exposure.safeSide) {
+    safeSide = exposure.safeSide;
+    title = `Sit on the ${safeSide}`;
+    const sunSide = safeSide === "right" ? "left" : "right";
+    const pct = safeSide === "right" ? exposure.leftSunPct : exposure.rightSunPct;
+    advice = exposure.switchesSides
+      ? `Road turns mid-trip — sun hits the ${sunSide} side for ${pct}% of the ride.`
+      : `Sun hits the ${sunSide} side for ${pct}% of the route as you face forward.`;
   } else if (leftDistance === rightDistance) {
     advice =
       "The sun is directly ahead or behind, so both sides get similar exposure.";
@@ -196,7 +219,7 @@ function refreshRecommendation(date) {
   }
   highlightSeats(safeSide);
   const source = routeCoordinates
-    ? "Based on the overall road direction. Exposure can change on turns."
+    ? "Analyzed across road turns at departure."
     : "Straight-line estimate. Road directions were unavailable.";
   showResult("ready", title, advice, {
     route: `${startName} → ${destinationName}`,
@@ -380,10 +403,18 @@ async function calculateRoute(event) {
     startName,
     destinationName,
     start,
+    destination,
     heading,
     sunAnchor,
     routeCoordinates,
   };
+
+  if (startName !== "My Location") {
+    renderRecentRoutes(
+      saveRecentRoute({ startName, start, destinationName, destination }),
+    );
+  }
+  writeRouteParams({ startName, start, destinationName, destination });
 
   elements.routeDist.textContent = `${distanceKm.toFixed(1)} km`;
   elements.routeHeading.textContent = `${directionName(heading)} (${heading.toFixed(1)}°)`;
@@ -432,7 +463,11 @@ elements.timeSlider.addEventListener("input", () => {
   refreshDeparture();
 });
 elements.gpsBtn.addEventListener("click", fetchGPS);
+let swapCount = 0;
 elements.swapLocBtn.addEventListener("click", () => {
+  swapCount += 1;
+  const icon = elements.swapLocBtn.querySelector("svg");
+  if (icon) icon.style.transform = `rotate(${swapCount * 180}deg)`;
   const prevStart = elements.startLoc.value;
   const prevDest = elements.destLoc.value;
   const prevResolvedStart = resolvedStart;
@@ -452,7 +487,82 @@ elements.destLoc.addEventListener("input", () =>
   onRouteChange(elements.destLoc),
 );
 
+function renderRecentRoutes(routes = loadRecentRoutes()) {
+  if (!elements.recentRoutes) return;
+  elements.recentRoutes.replaceChildren();
+  if (!routes.length) {
+    elements.recentRoutes.hidden = true;
+    return;
+  }
+  routes.forEach((entry) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "recent-chip";
+    btn.textContent = `${entry.startName} → ${entry.destinationName}`;
+    btn.addEventListener("click", () => {
+      elements.startLoc.value = entry.startName;
+      elements.destLoc.value = entry.destinationName;
+      resolvedStart = entry.start
+        ? { name: entry.startName, coords: entry.start }
+        : null;
+      resolvedDestination = entry.destination
+        ? { name: entry.destinationName, coords: entry.destination }
+        : null;
+      onRouteChange(elements.startLoc, { keepResolved: true });
+      onRouteChange(elements.destLoc, { keepResolved: true });
+      calculateRoute(new Event("submit", { cancelable: true }));
+    });
+    elements.recentRoutes.appendChild(btn);
+  });
+  elements.recentRoutes.hidden = false;
+}
+
+if (elements.shareTripBtn) {
+  let shareTimer = null;
+  elements.shareTripBtn.addEventListener("click", async () => {
+    const shareUrl = window.location.href;
+    const shareText = trip
+      ? `${elements.verdictTitle.textContent} — ${trip.startName} → ${trip.destinationName}`
+      : "Matatu Sun Side Advisor";
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: shareText, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      elements.shareLabel.textContent = "Link copied";
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(() => {
+        elements.shareLabel.textContent = "Share trip";
+      }, 2000);
+    } catch {
+      elements.shareLabel.textContent = "Copy failed";
+    }
+  });
+}
+
 updateTheme();
 sun.setDefaultTime();
 refreshDeparture();
 mapController.init();
+renderRecentRoutes();
+const initialParams = readRouteParams();
+if (initialParams) {
+  elements.startLoc.value = initialParams.startName;
+  elements.destLoc.value = initialParams.destinationName;
+  if (initialParams.start) {
+    resolvedStart = { name: initialParams.startName, coords: initialParams.start };
+  }
+  if (initialParams.destination) {
+    resolvedDestination = {
+      name: initialParams.destinationName,
+      coords: initialParams.destination,
+    };
+  }
+  sun.update();
+  calculateRoute(new Event("submit", { cancelable: true }));
+}

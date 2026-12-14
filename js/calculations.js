@@ -87,3 +87,71 @@ export function routeHeading(routeCoordinates) {
   }
   return ((Math.atan2(sine, cosine) * 180) / Math.PI + 360) % 360;
 }
+
+export function sunTimes(date, coords) {
+  const times = SunCalc.getTimes(date, coords.lat, coords.lon);
+  return {
+    sunrise: times.sunrise,
+    solarNoon: times.solarNoon,
+    sunset: times.sunset,
+  };
+}
+
+export function analyzeTripExposure(
+  routeCoordinates,
+  startCoords,
+  destCoords,
+  departureDate,
+) {
+  const points =
+    routeCoordinates?.length > 1
+      ? routeCoordinates
+      : [
+          [startCoords.lon, startCoords.lat],
+          [destCoords.lon, destCoords.lat],
+        ];
+  const segments = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [lon1, lat1] = points[i];
+    const [lon2, lat2] = points[i + 1];
+    const dist = haversine(lat1, lon1, lat2, lon2);
+    if (dist <= 0) continue;
+    segments.push({
+      lat: (lat1 + lat2) / 2,
+      lon: (lon1 + lon2) / 2,
+      dir: bearing(lat1, lon1, lat2, lon2),
+      dist,
+    });
+  }
+
+  let leftSunDist = 0;
+  let rightSunDist = 0;
+  let sunlitDist = 0;
+  for (const seg of segments) {
+    const { azimuth, altitude } = sunPosition(departureDate, {
+      lat: seg.lat,
+      lon: seg.lon,
+    });
+    if (altitude < 0 || altitude > 75) continue;
+    sunlitDist += seg.dist;
+    const leftDiff = angleDiff(azimuth, (seg.dir + 270) % 360);
+    const rightDiff = angleDiff(azimuth, (seg.dir + 90) % 360);
+    if (Math.abs(leftDiff - rightDiff) < 10) continue;
+    if (leftDiff < rightDiff) leftSunDist += seg.dist;
+    else rightSunDist += seg.dist;
+  }
+
+  const leftSunPct = sunlitDist > 0 ? Math.round((leftSunDist / sunlitDist) * 100) : 0;
+  const rightSunPct = sunlitDist > 0 ? Math.round((rightSunDist / sunlitDist) * 100) : 0;
+  const switchesSides = leftSunPct >= 20 && rightSunPct >= 20;
+  let safeSide = null;
+  if (leftSunDist > rightSunDist * 1.08) safeSide = "right";
+  else if (rightSunDist > leftSunDist * 1.08) safeSide = "left";
+
+  return {
+    safeSide,
+    leftSunPct,
+    rightSunPct,
+    switchesSides,
+  };
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Matatu Sun Side Advisor",
+  "short_name": "Sun Advisor",
+  "description": "Find the shadier side of your matatu using your route and departure time.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f2dfd1",
+  "theme_color": "#f2dfd1",
+  "icons": [
+    {
+      "src": "matatu-tab-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    }
+  ]
+}

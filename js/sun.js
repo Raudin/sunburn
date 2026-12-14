@@ -1,4 +1,4 @@
-import { directionName, sunIntensity, sunPosition } from "./calculations.js";
+import { directionName, sunIntensity, sunPosition, sunTimes } from "./calculations.js";
 
 const firstMinute = 5 * 60;
 const lastMinute = 19 * 60;
@@ -88,16 +88,19 @@ export function createSunController(elements, getLocation) {
       elements.solarReading.textContent =
         "Choose a departure date and time to see the sun position.";
       elements.solarIntensity.hidden = true;
+      elements.solarTimes.hidden = true;
       return;
     }
     if (!coords) {
       elements.solarReading.textContent =
         "Find your seat to see the sun position at your starting point.";
       elements.solarIntensity.hidden = true;
+      elements.solarTimes.hidden = true;
       return;
     }
     const { azimuth, altitude } = sunPosition(date, coords);
     const { percent, label, level } = sunIntensity(altitude);
+    const { sunrise, solarNoon, sunset } = sunTimes(date, coords);
     elements.solarReading.textContent = `Sun direction ${directionName(azimuth)} (${Math.round(azimuth)}°). Height ${Math.round(altitude)}°`;
     elements.solarIntensity.hidden = false;
     elements.solarIntensity.dataset.level = level;
@@ -105,6 +108,8 @@ export function createSunController(elements, getLocation) {
       level === "none"
         ? "Intensity: None (below horizon)"
         : `Intensity: ${label} (${percent}%)`;
+    elements.solarTimes.hidden = false;
+    elements.solarTimes.textContent = `Sunrise ${timeFormat.format(sunrise)} · Noon ${timeFormat.format(solarNoon)} · Sunset ${timeFormat.format(sunset)}`;
     updateTimeline(date, coords, altitude);
   }
 

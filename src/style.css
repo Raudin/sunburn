@@ -18,6 +18,18 @@ h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); t
 .subtitle { margin-left: auto; max-width: 23ch; color: var(--color-ink-2); font: 400 1.125rem/1.4 var(--font-body); }
 .trip-panel, .map-panel, .advisor-panel { min-width: 0; }
 .trip-panel { color: var(--color-ink); background: var(--color-paper-2); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-lg); }
+.recent-routes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-bottom: var(--space-md); }
+.recent-routes[hidden] { display: none; }
+.recent-chip {
+  padding: 4px var(--space-xs); border: var(--rule-hair) solid var(--color-ink-2);
+  border-radius: var(--radius-card); background: var(--color-paper); color: var(--color-ink);
+  font: 500 .8rem/1.2 var(--font-body); cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+.recent-chip:hover { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.recent-chip:active { transform: scale(0.97); }
+.share-btn { margin-top: var(--space-sm); min-height: 36px; padding: 6px var(--space-sm); font-size: .82rem; }
+.share-btn[hidden] { display: none; }
 .ui-section-label, .departure-header, .to-header, .input-group, .time-row, .ui-button, .solar-summary, .route-summary { display: flex; align-items: center; gap: var(--space-xs); }
 .ui-section-label { font-family: var(--font-body); font-size: .9rem; font-weight: 500; color: var(--color-ink-2); margin: 0 0 var(--space-xs); }
 #tripForm > .ui-section-label:not(:first-child), .departure-header, .to-header { margin-top: var(--space-lg); }
@@ -29,6 +41,7 @@ h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); t
 .departure-header, .to-header { justify-content: space-between; margin-bottom: var(--space-xs); }
 .departure-header .ui-section-label, .to-header .ui-section-label { margin: 0; }
 .swap-btn { min-height: 32px; padding: 4px var(--space-xs); font-size: .78rem; }
+.swap-btn svg { transition: transform var(--dur-short) var(--ease-out); }
 .time-row { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
 .ui-button { justify-content: center; min-height: 44px; padding: var(--space-xs) var(--space-sm); border: var(--rule-bar) solid transparent; border-radius: var(--radius-card); cursor: pointer; font-weight: 500; letter-spacing: var(--tracking-display); text-transform: uppercase; }
 .ui-button-outline { background: var(--color-paper); border-color: var(--color-ink); color: var(--color-ink); font-size: .875rem; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
@@ -106,6 +119,7 @@ h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); t
 .solar-readout time { color: var(--color-ink); font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .solar-intensity { font-variant-numeric: tabular-nums; font-size: .9rem; font-weight: 500; color: var(--color-ink); margin-top: var(--space-2xs); }
 .solar-intensity[data-level="high"], .solar-intensity[data-level="intense"] { color: var(--color-accent-2); }
+.solar-times { font-variant-numeric: tabular-nums; font-size: .8rem; color: var(--color-ink-2); margin-top: var(--space-2xs); }
 .timeline-container { background: var(--color-paper-2); background-image: radial-gradient(color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1.4px); background-size: 10px 10px; padding: var(--space-xs) var(--space-xs) 0; }
 .solar-plot { position: relative; cursor: ew-resize; touch-action: none; }
 .timeline-svg { display: block; width: 100%; height: clamp(80px, 11svh, 116px); overflow: visible; }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { DeparturePickers } from './components/DeparturePickers.jsx';
 import matatuSprite from './assets/matatu-sunrise.png';
+import sunSprite from './assets/sun-marker.svg';
 import { CalendarDays, ChevronDown, LocateFixed, MapPin, Navigation, Sun, Target, TimerReset } from 'lucide-react';
 
 import { Badge, Button, Card, Input, SectionLabel } from './components/ui.jsx';
@@ -19,13 +20,15 @@ function CompassDiagram() {
       <image href={matatuSprite} x="101" y="62" width="78" height="156" aria-hidden="true" />
       <text className="matatu-label" id="leftLabelSvg" x="104" y="140" textAnchor="end">Left</text>
       <text className="matatu-label" id="rightLabelSvg" x="176" y="140" textAnchor="start">Right</text>
-      <g className="sun-svg-icon" id="sunIconSvg" visibility="hidden"><circle cx="0" cy="0" r="16" fill="var(--color-accent)" opacity="0.9" /><circle cx="0" cy="0" r="8" fill="var(--color-accent-ink)" opacity="0.9" /></g>
+      <g className="sun-svg-icon" id="sunIconSvg" visibility="hidden"><image href={sunSprite} x="-18" y="-18" width="36" height="36" aria-hidden="true" /></g>
       <text className="heading-arrow-svg" id="headingArrowSvg" x="140" y="50" />
     </svg>
   );
 }
 
 export default function App() {
+  const [solarOpen, setSolarOpen] = React.useState(true);
+
   return (
     <>
       <main className="app-container">
@@ -39,16 +42,21 @@ export default function App() {
           <form id="tripForm">
             <SectionLabel icon={MapPin} htmlFor="startLoc">From</SectionLabel>
             <div className="input-group">
-              <Input type="text" id="startLoc" list="loc-list" placeholder="Starting point" defaultValue="Nairobi CBD" autoComplete="off" aria-describedby="locationStatus" />
+              <div className="autocomplete-wrap">
+                <Input type="text" id="startLoc" placeholder="Starting point" defaultValue="Nairobi CBD" autoComplete="off" aria-describedby="locationStatus" />
+                <ul className="location-suggestions" id="startSuggestions" role="listbox" aria-label="Starting point suggestions" hidden />
+              </div>
               <Button className="location-btn" id="gpsBtn" type="button" variant="outline"><LocateFixed size={16} aria-hidden="true" /> <span id="gpsLabel">Use my location</span></Button>
             </div>
             <p className="location-status" id="locationStatus" role="status" />
 
             <SectionLabel icon={Target} htmlFor="destLoc">To</SectionLabel>
             <div className="input-group">
-              <Input type="text" id="destLoc" list="loc-list" placeholder="Destination" defaultValue="Kangemi" autoComplete="off" />
+              <div className="autocomplete-wrap">
+                <Input type="text" id="destLoc" placeholder="Destination" defaultValue="Kangemi" autoComplete="off" />
+                <ul className="location-suggestions" id="destSuggestions" role="listbox" aria-label="Destination suggestions" hidden />
+              </div>
             </div>
-            <datalist id="loc-list" />
 
             <div className="departure-header">
               <SectionLabel icon={CalendarDays} htmlFor="openTime">Departure time</SectionLabel>
@@ -88,12 +96,23 @@ export default function App() {
               <p className="map-placeholder" id="routePlaceholder">Find your seat to see the route.</p>
               <div className="route-summary" id="routeSummary" hidden><span id="routeDist" /><span id="routeHeading" /><Badge variant="muted" id="routeBadgeMap" /></div>
             </div>
-            <details className="solar-details">
-              <summary><Sun size={16} aria-hidden="true" /> Sun throughout the day <ChevronDown size={17} aria-hidden="true" /></summary>
-              <div className="solar-body">
+            <div className="solar-details">
+              <button
+                type="button"
+                className="solar-summary"
+                aria-expanded={solarOpen}
+                aria-controls="solarPanel"
+                onClick={() => setSolarOpen((open) => !open)}
+              >
+                <Sun size={16} aria-hidden="true" /> Sun throughout the day <ChevronDown size={17} aria-hidden="true" />
+              </button>
+              <div id="solarPanel" className="solar-collapse" data-open={solarOpen} inert={!solarOpen || undefined}>
+                <div className="solar-collapse-inner">
+                  <div className="solar-body">
               <div className="solar-readout">
                 <time id="solarTime" />
                 <p className="solar-data" id="solarReading" />
+                <p className="solar-intensity" id="solarIntensity" hidden />
               </div>
               <div className="timeline-container" id="timelineContainer" aria-hidden="true">
                 <div className="solar-plot">
@@ -122,8 +141,10 @@ export default function App() {
                 <input type="range" className="time-slider" id="timeSlider" min="300" max="1140" step="10" defaultValue="720" />
                 <div className="slider-header" aria-hidden="true"><span>5 AM</span><span>Noon</span><span>7 PM</span></div>
               </div>
+                  </div>
+                </div>
               </div>
-            </details>
+            </div>
           </div>
         </section>
       </main>

@@ -1,4 +1,5 @@
-import { PRESET_LOCATIONS, populateLocationList } from "./data.js";
+import { PRESET_LOCATIONS } from "./data.js";
+import { attachLocationAutocomplete } from "./autocomplete.js";
 import {
   angleDiff,
   bearing,
@@ -27,6 +28,7 @@ let darkMode = true;
 let userCoords = null;
 let startRevision = 0;
 let resolvedStart = null;
+let resolvedDestination = null;
 let trip = null;
 let activeRequest = null;
 const ICONS = {
@@ -34,14 +36,17 @@ const ICONS = {
   sun: "https://bvconuycpdvgzbvbkijl.supabase.co/storage/v1/object/public/sizes/8bbd16-location/dynamic/200/color.webp",
 };
 
-function knownCoordinates(name) {
+function knownCoordinates(name, kind = "start") {
   if (name === "My Location" || name.toLowerCase() === "gps") return userCoords;
   if (Object.hasOwn(PRESET_LOCATIONS, name)) return PRESET_LOCATIONS[name];
+  if (kind === "destination") {
+    return resolvedDestination?.name === name ? resolvedDestination.coords : null;
+  }
   return resolvedStart?.name === name ? resolvedStart.coords : null;
 }
 
 function currentLocation() {
-  return knownCoordinates(elements.startLoc.value.trim());
+  return knownCoordinates(elements.startLoc.value.trim(), "start");
 }
 
 function updateTheme() {
@@ -54,8 +59,8 @@ function updateTheme() {
   mapController.setDarkMode(darkMode);
 }
 
-async function resolveCoordinates(name, signal) {
-  const known = knownCoordinates(name);
+async function resolveCoordinates(name, signal, kind = "start") {
+  const known = knownCoordinates(name, kind);
   if (known || name === "My Location" || name.toLowerCase() === "gps")
     return known;
   try {
@@ -223,12 +228,15 @@ function clearTrip() {
   elements.routePlaceholder.hidden = false;
 }
 
-function onRouteChange(input) {
+function onRouteChange(input, { keepResolved = false } = {}) {
   input.removeAttribute("aria-invalid");
   if (input === elements.startLoc) {
     startRevision += 1;
+    if (!keepResolved) resolvedStart = null;
     elements.locationStatus.textContent = "";
     sun.update();
+  } else if (input === elements.destLoc && !keepResolved) {
+    resolvedDestination = null;
   }
   if (trip || activeRequest || elements.verdictBox.dataset.state === "stale") {
     cancelCalculation();
@@ -318,10 +326,10 @@ async function calculateRoute(event) {
     "Checking your trip…",
     "Finding the route and the sun’s position at departure.",
   );
-  const start = await resolveCoordinates(startName, request.signal);
+  const start = await resolveCoordinates(startName, request.signal, "start");
   if (request.signal.aborted) return;
   const destination = start
-    ? await resolveCoordinates(destinationName, request.signal)
+    ? await resolveCoordinates(destinationName, request.signal, "destination")
     : null;
   if (request.signal.aborted) return;
   if (start) {
@@ -392,7 +400,22 @@ async function calculateRoute(event) {
 }
 
 const sun = createSunController(elements, currentLocation);
-populateLocationList(document.getElementById("loc-list"));
+attachLocationAutocomplete({
+  input: elements.startLoc,
+  listEl: elements.startSuggestions,
+  onSelect(name, coords) {
+    resolvedStart = { name, coords };
+    onRouteChange(elements.startLoc, { keepResolved: true });
+  },
+});
+attachLocationAutocomplete({
+  input: elements.destLoc,
+  listEl: elements.destSuggestions,
+  onSelect(name, coords) {
+    resolvedDestination = { name, coords };
+    onRouteChange(elements.destLoc, { keepResolved: true });
+  },
+});
 if (elements.themeToggle)
   elements.themeToggle.addEventListener("click", () => {
     darkMode = !darkMode;

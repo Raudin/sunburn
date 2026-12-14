@@ -1,5 +1,6 @@
 import { NAIROBI } from "./data.js";
 import L from "leaflet";
+import sunSprite from "../src/assets/sun-marker.svg";
 
 export function createMapController() {
   let map;
@@ -190,11 +191,11 @@ export function createMapController() {
       sunMarker.setTooltipContent(label);
     } else {
       sunMarker = L.marker(sunPoint, {
-        icon: L.divIcon({
+        icon: L.icon({
+          iconUrl: sunSprite,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
           className: "sun-map-marker",
-          html: '<span aria-hidden="true"></span>',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
         }),
         zIndexOffset: 500,
       })

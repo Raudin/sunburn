@@ -8,6 +8,22 @@ export function sunPosition(date, coords) {
   };
 }
 
+/**
+ * Estimate clear-sky direct-beam sun intensity (0–100%) from solar altitude
+ * using Kasten–Young air mass and Meinel atmospheric transmission.
+ */
+export function sunIntensity(altitude) {
+  if (altitude <= 0) return { percent: 0, label: "None", level: "none" };
+  const sinAlt = Math.sin((altitude * Math.PI) / 180);
+  const airMass = 1 / (sinAlt + 0.50572 * (altitude + 6.07995) ** -1.6364);
+  const ratio = 0.7 ** (airMass ** 0.678) / 0.7;
+  const percent = Math.min(100, Math.max(1, Math.round(ratio * 100)));
+  if (percent < 35) return { percent, label: "Low", level: "low" };
+  if (percent < 65) return { percent, label: "Moderate", level: "moderate" };
+  if (percent < 85) return { percent, label: "High", level: "high" };
+  return { percent, label: "Intense", level: "intense" };
+}
+
 export function bearing(lat1, lon1, lat2, lon2) {
   const toRad = (degrees) => (degrees * Math.PI) / 180;
   const toDeg = (radians) => (radians * 180) / Math.PI;
